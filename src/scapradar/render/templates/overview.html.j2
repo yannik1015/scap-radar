@@ -1,0 +1,94 @@
+{% from "_macros.html.j2" import scan_table, stats_panels, failure_tables, rule_overview_table, history_chart, rule_modal %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>scapradar - scan overview</title>
+<style>{{ css | safe }}</style>
+</head>
+<body>
+<header>
+  <h1>OpenSCAP scan overview</h1>
+  <div class="meta">
+    {{ data.scan_count }} scans on {{ data.host_count }} hosts &middot;
+    {% if data.latest_only %}only the latest scan per host is counted ({{ data.used_scans }}/{{ data.scan_count }}) &middot;{% endif %}
+    generated {{ data.generated }} &middot; scapradar
+  </div>
+  <div class="toggle" style="margin-top:.5rem">
+    <button id="modeGrouped" class="active">Per benchmark / profile</button>
+    <button id="modeMixed">Compare all (mixed)</button>
+  </div>
+</header>
+<main>
+<section id="summary">
+  <h2>Benchmarks / profiles</h2>
+  <table>
+    <thead><tr>
+      <th>Benchmark / Profile</th><th class="num">Hosts</th><th class="num">Scans</th>
+      <th class="num">Pass</th><th class="num">Fail</th><th class="num">Fail&nbsp;%</th>
+      <th class="num">High-sev fails</th><th></th>
+    </tr></thead>
+    <tbody>
+    {% for group in data.groups %}
+      <tr>
+        <td><a href="#group{{ loop.index0 }}" data-mixed="false">{{ group.label }}</a></td>
+        <td class="num">{{ group.summary.hosts }}</td>
+        <td class="num">{{ group.summary.scans }}</td>
+        <td class="num pass">{{ group.summary.pass }}</td>
+        <td class="num fail">{{ group.summary.fail }}</td>
+        <td class="num">{{ group.summary.fail_ratio }}</td>
+        <td class="num"><span class="badge sev-high">{{ group.summary.high_severity_fails }}</span></td>
+        <td><a class="btn" href="#group{{ loop.index0 }}" data-mixed="false">View more</a></td>
+      </tr>
+    {% endfor %}
+      <tr>
+        <td><a href="#mixedSection" data-mixed="true">All benchmarks combined (mixed)</a></td>
+        <td class="num">{{ data.mixed.summary.hosts }}</td>
+        <td class="num">{{ data.mixed.summary.scans }}</td>
+        <td class="num pass">{{ data.mixed.summary.pass }}</td>
+        <td class="num fail">{{ data.mixed.summary.fail }}</td>
+        <td class="num">{{ data.mixed.summary.fail_ratio }}</td>
+        <td class="num"><span class="badge sev-high">{{ data.mixed.summary.high_severity_fails }}</span></td>
+        <td><a class="btn" href="#mixedSection" data-mixed="true">View more</a></td>
+      </tr>
+    </tbody>
+  </table>
+  <p class="small">Mixed row combines different rule sets - see warning when enabled.
+     Host names in the scan tables link to that host's own page.</p>
+</section>
+
+<div id="mixedWarning" class="warning" hidden>
+  <strong>Mixed view:</strong> these scans use different benchmarks/profiles
+  (different rule sets). Comparison is only conditionally meaningful; hosts are
+  ranked by <em>fail ratio</em>, not absolute fail counts.
+</div>
+
+{% for group in data.groups %}
+<section class="group" id="group{{ loop.index0 }}">
+  <h2>{{ group.label }}</h2>
+  {{ scan_table(group.scans, group.superseded) }}
+  {{ stats_panels(group, "Group" ~ loop.index0) }}
+  {% if group.has_history %}
+    {{ history_chart("Scan history over time (all scans in this group, aggregated per day)", loop.index0) }}
+  {% endif %}
+  {{ failure_tables(group.top_failures, group.top_severe, failures_page=data.failures_link) }}
+  {{ rule_overview_table(group.rule_overview, data.failures_link) }}
+</section>
+{% endfor %}
+
+<section id="mixedSection" hidden>
+  <h2>All benchmarks combined</h2>
+  {{ scan_table(data.mixed.scans, data.mixed.superseded) }}
+  {{ stats_panels(data.mixed, "Mixed") }}
+  {{ failure_tables(data.mixed.top_failures, data.mixed.top_severe, " (all scans)", data.failures_link) }}
+</section>
+</main>
+
+{{ rule_modal() }}
+
+<script>{{ chart_js | safe }}</script>
+<script id="scapradarData" type="application/json">{{ data_json | safe }}</script>
+<script>{{ app_js | safe }}</script>
+</body>
+</html>

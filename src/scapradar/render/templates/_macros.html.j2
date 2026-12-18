@@ -1,0 +1,205 @@
+{# Shared building blocks of the overview and the per-host pages.
+   Canvas ids and data keys follow what app.js expects: stats panels use
+   res/sev + prefix, history charts use histGroup<index> and read
+   data.groups[<index>].history_aggregate. #}
+
+{% macro scan_table(rows, superseded=none, host_links=true) %}
+<table>
+  <thead><tr>
+    <th>Host</th><th>Scan time</th>
+    <th class="num">Pass</th><th class="num">Fail</th><th class="num">Other</th>
+    <th class="num">Fail&nbsp;%</th><th class="num">High</th><th class="num">Medium</th>
+    <th class="num">Low</th><th></th>
+  </tr></thead>
+  <tbody>
+  {% for row in rows %}
+    <tr>
+      <td>
+        {% if host_links and row.host_link %}<a href="{{ row.host_link }}" title="All scans of {{ row.target }}">{{ row.target }}</a>{% else %}{{ row.target }}{% endif %}
+      </td>
+      <td>{{ row.scan_time }}</td>
+      <td class="num pass">{{ row.pass }}</td>
+      <td class="num fail">{{ row.fail }}</td>
+      <td class="num">{{ row.other }}</td>
+      <td class="num">{{ row.fail_ratio }}</td>
+      <td class="num">{{ row.severity.high }}</td>
+      <td class="num">{{ row.severity.medium }}</td>
+      <td class="num">{{ row.severity.low }}</td>
+      <td class="small">
+        {% if row.html_link %}<a href="{{ row.html_link }}">report</a>{% endif %}
+        {% if row.xml_link %}<a href="{{ row.xml_link }}">xml</a>{% endif %}
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% if superseded %}
+<details class="summary-btn superseded">
+  <summary>Show {{ superseded|length }} older scan(s) of these hosts
+          (superseded, not counted in stats)</summary>
+  {{ scan_table(superseded, host_links=host_links) }}
+</details>
+{% endif %}
+{% endmacro %}
+
+{% macro top_failures_table(rows, failures_page="") %}
+<table>
+  <thead><tr><th class="num">Fails</th><th>Severity</th><th>Rule</th></tr></thead>
+  <tbody>
+  {% for rule in rows %}
+    <tr>
+      <td class="num">{{ rule.fail_count }}</td>
+      <td><span class="badge sev-{{ rule.severity }}">{{ rule.severity }}</span></td>
+      <td><button class="rulelink" data-rule="{{ rule.rule_id }}">{{ rule.title }}</button>
+        {% if failures_page %}<a class="btn mini" href="{{ failures_page }}#{{ rule_anchor(rule.rule_id) }}" title="Show all hosts that failed this rule">Show Hosts</a>{% endif %}
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endmacro %}
+
+{% macro severe_failures_table(rows, failures_page="", show_counts=true) %}
+<table>
+  <thead><tr><th>Severity</th>{% if show_counts %}<th class="num">Fails</th>{% endif %}<th>Rule</th></tr></thead>
+  <tbody>
+  {% for rule in rows %}
+    <tr>
+      <td><span class="badge sev-{{ rule.severity }}">{{ rule.severity }}</span></td>
+      {% if show_counts %}<td class="num">{{ rule.fail_count }}</td>{% endif %}
+      <td><button class="rulelink" data-rule="{{ rule.rule_id }}">{{ rule.title }}</button>
+        {% if failures_page %}<a class="btn mini" href="{{ failures_page }}#{{ rule_anchor(rule.rule_id) }}" title="Show all hosts that failed this rule">Show Hosts</a>{% endif %}
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endmacro %}
+
+{% macro stats_panels(block, prefix) %}
+<div class="failure-tables">
+  <div>
+    <h3>Rule results</h3>
+    <div class="chart-box"><canvas id="res{{ prefix }}"></canvas></div>
+    <table>
+      <thead><tr><th>Result</th><th class="num">Rules</th><th class="num">%</th></tr></thead>
+      <tbody>
+      {% for row in block.result_rows %}
+        <tr>
+          <td><span class="badge res-{{ row.result }}">{{ row.result }}</span></td>
+          <td class="num">{{ row.count }}</td>
+          <td class="num">{{ row.percent }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div>
+    <h3>Severity of failed rules</h3>
+    <div class="chart-box"><canvas id="sev{{ prefix }}"></canvas></div>
+    <table>
+      <thead><tr><th>Severity</th><th class="num">Rules</th><th class="num">%</th></tr></thead>
+      <tbody>
+      {% for row in block.severity_rows %}
+        <tr>
+          <td><span class="badge sev-{{ row.severity }}">{{ row.severity }}</span></td>
+          <td class="num">{{ row.count }}</td>
+          <td class="num">{{ row.percent }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endmacro %}
+
+{% macro history_chart(heading, index) %}
+<h3>{{ heading }}</h3>
+<div class="chart-box history"><canvas id="histGroup{{ index }}"></canvas></div>
+{% endmacro %}
+
+{% macro failure_tables(top_failures, top_severe, suffix="", failures_page="",
+                        show_frequent=true, show_counts=true) %}
+{# Host pages pass show_frequent=false (a host's latest scan fails each rule at
+   most once, so the ranking is meaningless) and show_counts=false. #}
+<div class="failure-tables">
+  {% if show_frequent %}
+  <div>
+    <h3>Most frequent failures{{ suffix }}</h3>
+    {{ top_failures_table(top_failures, failures_page) }}
+  </div>
+  {% endif %}
+  <div>
+    <h3>Most severe failures{{ suffix }}</h3>
+    {{ severe_failures_table(top_severe, failures_page, show_counts) }}
+  </div>
+</div>
+{% endmacro %}
+
+{% macro rule_overview_table(overview, failures_page="") %}
+<details class="alltests rule-overview">
+  <summary>Rule Overview &middot; {{ overview.rule_count }} rules of this profile</summary>
+  <div class="ro-controls">
+    <input class="ro-search testfilter" type="search" placeholder="Search through XCCDF rules"
+           aria-label="Search through XCCDF rules">
+    <span class="ro-matches small"></span>
+    <span class="ro-results"><!-- app.js builds one checkbox per result --></span>
+  </div>
+  <table class="ro-table">
+    <thead><tr>
+      <th>Title</th><th class="center">Severity</th><th class="center">Result</th>
+    </tr></thead>
+    <tbody>
+    {% for rule in overview.ungrouped %}
+      {{ rule_row(rule, 0, "", failures_page) }}
+    {% endfor %}
+    {% for group in overview.groups %}
+      {{ rule_group(group, 0, "", failures_page) }}
+    {% endfor %}
+    </tbody>
+  </table>
+</details>
+{% endmacro %}
+
+{% macro rule_group(group, depth, parents, failures_page="") %}
+  {% set path = (parents ~ " " if parents else "") ~ group.group_id %}
+  <tr class="ro-group" data-group="{{ group.group_id }}" data-parents="{{ parents }}">
+    <td colspan="3" style="padding-left:{{ 0.45 + 0.7 * depth }}em">
+      <span class="ro-caret"></span>
+      <strong>{{ group.title }}</strong>
+      {% for result, count in group.counts | dictsort %}
+        {% if result != "pass" %}<span class="badge res-{{ result }}">{{ count }}x {{ result }}</span>{% endif %}
+      {% endfor %}
+    </td>
+  </tr>
+  {% for rule in group.rules %}
+    {{ rule_row(rule, depth + 1, path, failures_page) }}
+  {% endfor %}
+  {% for sub in group.sub_groups %}
+    {{ rule_group(sub, depth + 1, path, failures_page) }}
+  {% endfor %}
+{% endmacro %}
+
+{% macro rule_row(rule, depth, parents, failures_page="") %}
+  <tr class="ro-rule" data-rule="{{ rule.rule_id }}" data-result="{{ rule.result }}"
+      data-fails="{{ rule.fail }}" data-parents="{{ parents }}">
+    <td style="padding-left:{{ 0.45 + 0.7 * depth }}em">
+      <button class="rulelink" data-rule="{{ rule.rule_id }}">{{ rule.title }}</button>
+      {% if failures_page and rule.fail %}<a class="btn mini" href="{{ failures_page }}#{{ rule_anchor(rule.rule_id) }}" title="Show all hosts that failed this rule">Show Hosts</a>{% endif %}
+      {% if rule.fail == 0 and rule.pass == 0 %}<span class="small">(never applied in these scans)</span>{% endif %}
+    </td>
+    <td class="center"><span class="badge sev-{{ rule.severity }}">{{ rule.severity }}</span></td>
+    <td class="center"><span class="badge res-{{ rule.result }}" title="{{ rule.detail }}">{{ rule.result }}</span></td>
+  </tr>
+{% endmacro %}
+
+{% macro rule_modal() %}
+<div id="ruleModal" class="modal" hidden>
+  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="ruleModalTitle">
+    <button id="ruleModalClose" class="modal-close" aria-label="Close">&times;</button>
+    <h2 id="ruleModalTitle"></h2>
+    <div id="ruleModalMeta"></div>
+    <div id="ruleModalBody"></div>
+  </div>
+</div>
+{% endmacro %}

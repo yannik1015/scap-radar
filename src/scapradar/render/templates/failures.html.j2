@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>scapradar - hosts per failed rule</title>
+<style>{{ css | safe }}</style>
+</head>
+<body>
+<header>
+  <h1>Hosts per failed rule</h1>
+  <div class="meta">
+    every rule that failed on at least one host &middot;
+    {% if data.latest_only %}latest scan per host{% else %}every scan{% endif %} &middot;
+    generated {{ data.generated }} &middot; scapradar
+  </div>
+  <div class="toggle" style="margin-top:.5rem">
+    <a class="btn" href="{{ data.overview_link }}">&larr; All hosts</a>
+  </div>
+</header>
+<main>
+<section id="filterBox">
+  <input id="ruleFilter" class="testfilter" type="search"
+         placeholder="Filter rules (title, severity, host, ID)..." aria-label="Filter rules">
+  <p class="small">Rows link back to the host pages; each rule has an anchor
+     (<code>#rule-&hellip;</code>) that the "hosts" buttons on the other pages point to.</p>
+</section>
+
+{% for group in data.groups %}
+<section class="group" id="group{{ loop.index0 }}">
+  <h2>{{ group.label }}</h2>
+  <p class="small">{{ group.rules|length }} rule(s) failed on at least one host.</p>
+  <table>
+    <thead><tr>
+      <th class="num">Hosts</th><th>Severity</th><th>Rule</th><th>Failed on</th>
+    </tr></thead>
+    <tbody>
+    {% for rule in group.rules %}
+      <tr class="rulefail" id="{{ rule_anchor(rule.rule_id) }}">
+        <td class="num">{{ rule.fail_count }}</td>
+        <td><span class="badge sev-{{ rule.severity }}">{{ rule.severity }}</span></td>
+        <td>{{ rule.title }}<br><span class="small">{{ rule.rule_id }}</span></td>
+        <td>
+          {% for host in rule.hosts %}
+            {%- if not loop.first %}, {% endif -%}
+            {%- if host.host_link -%}
+              <a href="{{ host.host_link }}" title="All scans of {{ host.target }}">{{ host.target }}</a>
+            {%- else -%}
+              {{ host.target }}
+            {%- endif -%}
+          {% endfor %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endfor %}
+</main>
+
+<script>{{ chart_js | safe }}</script>
+<script id="scapradarData" type="application/json">{{ data_json | safe }}</script>
+<script>{{ app_js | safe }}</script>
+</body>
+</html>

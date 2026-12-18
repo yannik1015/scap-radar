@@ -1,0 +1,78 @@
+{% from "_macros.html.j2" import scan_table, stats_panels, failure_tables, rule_overview_table, history_chart, rule_modal %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>scapradar - {{ data.target }}</title>
+<style>{{ css | safe }}</style>
+</head>
+<body>
+<header>
+  <h1>{{ data.target }}</h1>
+  <div class="meta">
+    host detail page &middot; {{ data.scan_count }} scan(s) across
+    {{ data.benchmark_count }} benchmark/profile combination(s) &middot;
+    {% if data.latest_only %}stats use the newest scan per benchmark ({{ data.used_scans }}/{{ data.scan_count }}){% else %}every scan of this host counted{% endif %} &middot;
+    generated {{ data.generated }} &middot; scapradar
+  </div>
+  <div class="toggle" style="margin-top:.5rem">
+    <a class="btn" href="{{ data.overview_link }}">&larr; All hosts</a>
+  </div>
+</header>
+<main>
+<section id="summary">
+  <h2>This host per benchmark / profile</h2>
+  <table>
+    <thead><tr>
+      <th>Benchmark / Profile</th><th>Latest scan</th><th class="num">Scans</th>
+      <th class="num">Pass</th><th class="num">Fail</th><th class="num">Fail&nbsp;%</th>
+      <th class="num">High-sev fails</th><th></th>
+    </tr></thead>
+    <tbody>
+    {% for group in data.groups %}
+      <tr>
+        <td><a href="#group{{ loop.index0 }}">{{ group.label }}</a></td>
+        <td>{{ group.latest_time }}</td>
+        <td class="num">{{ group.summary.scans }}</td>
+        <td class="num pass">{{ group.summary.pass }}</td>
+        <td class="num fail">{{ group.summary.fail }}</td>
+        <td class="num">{{ group.summary.fail_ratio }}</td>
+        <td class="num"><span class="badge sev-high">{{ group.summary.high_severity_fails }}</span></td>
+        <td><a class="btn" href="#group{{ loop.index0 }}">View more</a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p class="small">Aggregated numbers cover this host only; other hosts are never mixed in.</p>
+</section>
+
+{% for group in data.groups %}
+<section class="hostgroup" id="group{{ loop.index0 }}">
+  <h2>{{ group.label }}</h2>
+  {{ scan_table(group.scans, group.superseded, host_links=false) }}
+  {{ stats_panels(group, "Group" ~ loop.index0) }}
+  {% if group.has_history %}
+    {{ history_chart("Scan history of this host (one point per scan day)", loop.index0) }}
+    {% set first = group.history_aggregate[0] %}
+    {% set last = group.history_aggregate[-1] %}
+    <p class="small">Fail ratio {{ first.fail_ratio }}% on {{ first.day }} &rarr;
+      {{ last.fail_ratio }}% on {{ last.day }}
+      ({{ "%+.1f"|format(last.fail_ratio - first.fail_ratio) }} percentage points).</p>
+  {% else %}
+    <p class="small">No trend graph yet: this host has only been scanned on one day.</p>
+  {% endif %}
+  {{ failure_tables(group.top_failures, group.top_severe, " on this host", data.failures_link,
+                    show_frequent=false, show_counts=false) }}
+  {{ rule_overview_table(group.rule_overview, data.failures_link) }}
+</section>
+{% endfor %}
+</main>
+
+{{ rule_modal() }}
+
+<script>{{ chart_js | safe }}</script>
+<script id="scapradarData" type="application/json">{{ data_json | safe }}</script>
+<script>{{ app_js | safe }}</script>
+</body>
+</html>
