@@ -1,7 +1,8 @@
-import pytest
 from collections import Counter
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
+
+import pytest
 
 from scapradar.aggregate import (
     all_tests,
@@ -13,7 +14,6 @@ from scapradar.aggregate import (
     latest_per_host,
     result_rows,
     rule_anchor,
-    rule_failures,
     rule_overview,
     superseded_scans,
     top_failed_rules,
@@ -206,7 +206,7 @@ def test_corpus_host_page_names_do_not_collide(records):
 
 
 def test_scan_row_links_stay_distinct_for_colliding_slugs(tmp_path):
-    when = datetime(2026, 12, 5, 12, 0, tzinfo=timezone.utc)
+    when = datetime(2026, 12, 5, 12, 0, tzinfo=UTC)
     recs = [
         ScanRecord(source_file=Path(f"scan{i}-results.xml"), html_report=None,
                    target=target, scan_time=when, benchmark_id="b", profile_id="p")
@@ -343,7 +343,7 @@ def test_rule_overview_tree_covers_every_selected_rule(records, corpus_dir):
 def test_rule_failures_counts_match_overview_fail_counts(records, corpus_dir):
     failures = build_failures_data(records, corpus_dir)
     report = build_report_data(records, corpus_dir)
-    for fgroup, rgroup in zip(failures["groups"], report["groups"]):
+    for fgroup, rgroup in zip(failures["groups"], report["groups"], strict=True):
         tests = {t["rule_id"]: t for t in _overview_rows(rgroup["rule_overview"])}
         for row in fgroup["rules"]:
             assert row["fail_count"] == tests[row["rule_id"]]["fail"]

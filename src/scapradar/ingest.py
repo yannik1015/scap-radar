@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from openscap_report.scap_results_parser import SCAPResultsParser
@@ -20,10 +20,11 @@ class ScanParseError(Exception):
 def _parse_scan_time(raw: str, xml_name: str) -> datetime:
     """Parse a TestResult start-time into a *timezone-aware* datetime.
 
-    The XSD allows naive stamps (no UTC offset) and forms ``fromisoformat``
-    rejects (e.g. end-of-day ``24:00:00``); mixing naive and aware datetimes
-    later crashes aggregation, so naive times are assumed UTC and the rest
-    becomes a normal per-file skip instead of an uncaught ``ValueError``.
+    The XSD allows naive stamps (no UTC offset) and stamps ``fromisoformat``
+    rejects (out-of-range components; end-of-day ``24:00:00`` on older
+    Pythons); mixing naive and aware datetimes later crashes aggregation, so
+    naive times are assumed UTC and the rest becomes a normal per-file skip
+    instead of an uncaught ``ValueError``.
     """
     try:
         stamp = datetime.fromisoformat(raw)
@@ -33,7 +34,7 @@ def _parse_scan_time(raw: str, xml_name: str) -> datetime:
         logger.warning(
             "%s: start-time %r has no UTC offset - assuming UTC", xml_name, raw
         )
-        stamp = stamp.replace(tzinfo=timezone.utc)
+        stamp = stamp.replace(tzinfo=UTC)
     return stamp
 
 
@@ -78,7 +79,8 @@ def _group_tree(groups) -> tuple[dict, ...]:
 def parse_scan(xml_file: Path) -> ScanRecord:
     try:
         report = SCAPResultsParser(xml_file.read_bytes()).parse_report()
-    except Exception as exc:  # noqa: BLE001 - parser raises assorted errors
+    except Exception as exc:
+        # Upstream raises assorted error types (lxml, OSError, ValueError, ...).
         raise ScanParseError(f"Cannot parse {xml_file.name}: {exc}") from exc
 
     scan = report.scan_result

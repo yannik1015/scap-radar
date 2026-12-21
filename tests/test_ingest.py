@@ -1,5 +1,5 @@
 import re
-from datetime import timezone
+from datetime import UTC
 
 import pytest
 
@@ -68,7 +68,7 @@ def test_naive_start_time_is_assumed_utc(corpus_dir, tmp_path):
         corpus_dir, tmp_path, "20261205-alpha-cis-results.xml", "2026-12-05T20:35:20"
     )
     rec = parse_scan(f)
-    assert rec.scan_time.tzinfo is timezone.utc
+    assert rec.scan_time.tzinfo is UTC
 
 
 def test_mixed_naive_and_aware_times_still_parse(corpus_dir, tmp_path):
@@ -83,10 +83,26 @@ def test_mixed_naive_and_aware_times_still_parse(corpus_dir, tmp_path):
 
 
 def test_unparseable_start_time_skips_the_file(corpus_dir, tmp_path):
-    # XSD allows end-of-day 24:00:00, which fromisoformat rejects -> must be a
-    # ScanParseError (per-file skip), not an uncaught ValueError.
+    # An invalid stamp must become a ScanParseError (per-file skip), not an
+    # uncaught ValueError. Out-of-range components are rejected by every
+    # supported Python, so this stays deterministic across versions.
     f = _copy_with_start_time(
-        corpus_dir, tmp_path, "20261205-alpha-cis-results.xml", "2026-12-05T24:00:00+01:00"
+        corpus_dir, tmp_path, "20261205-alpha-cis-results.xml", "2026-13-05T20:35:20+01:00"
     )
     with pytest.raises(ScanParseError):
         parse_scan(f)
+
+
+def test_end_of_day_start_time_never_crashes(corpus_dir, tmp_path):
+    # XSD-valid end-of-day 24:00:00: newer Pythons roll it over to midnight of
+    # the next day, older ones reject it - either way it must be an aware result
+    # or a per-file skip, never an uncaught ValueError killing the whole run.
+    f = _copy_with_start_time(
+        corpus_dir, tmp_path, "20261205-alpha-cis-results.xml", "2026-12-05T24:00:00+01:00"
+    )
+    try:
+        rec = parse_scan(f)
+    except ScanParseError:
+        pass
+    else:
+        assert rec.scan_time.tzinfo is not None

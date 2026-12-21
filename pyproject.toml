@@ -13,7 +13,10 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest"]
+dev = [
+    "pytest",
+    "ruff>=0.17",
+]
 
 [project.scripts]
 scapradar = "scapradar.cli:main"
@@ -25,5 +28,38 @@ where = ["src"]
 scapradar = ["render/templates/*.j2", "render/static/*"]
 
 [tool.pytest.ini_options]
+testpaths = ["tests"]
 pythonpath = ["."]
 markers = ["network: test requires internet access (run explicitly with -m network)"]
+
+# Linter: `ruff check .` (run by .github/workflows/python-app.yml).
+[tool.ruff]
+# Lowest supported runtime, mirroring requires-python.
+target-version = "py311"
+# Longest existing line is 99 chars, so this costs no reflow churn.
+line-length = 100
+src = ["src", "tests", "scripts"]
+# Generated report output and the real (gitignored) scan corpus are never linted.
+extend-exclude = ["report", "Example-Reports"]
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings (trailing whitespace, tabs, ...)
+    "F",   # pyflakes (unused imports/variables, undefined names, ...)
+    "I",   # isort
+    "UP",  # pyupgrade (modern syntax for py311+)
+    "B",   # bugbear (likely real bugs: loop variable capture, mutable defaults, ...)
+    "C4",  # comprehension simplifications
+    "SIM", # refactoring suggestions
+    "BLE", # blind `except Exception` (re-raising handlers are exempt by design)
+    "RUF", # ruff-specific checks
+]
+# Nothing is ignored yet: add a rule here (with a reason) only when it is pure
+# style churn - anything signalling a real problem gets fixed instead.
+ignore = []
+
+[tool.ruff.lint.isort]
+# Makes the first-party section deterministic with the src/ layout.
+known-first-party = ["scapradar", "scripts"]
+

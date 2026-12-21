@@ -10,7 +10,7 @@ from collections.abc import Iterable
 from datetime import datetime
 from pathlib import Path
 
-from .model import ScanRecord, SEVERITY_ORDER
+from .model import SEVERITY_ORDER, ScanRecord
 
 _BENCHMARK_PREFIX = "xccdf_org.ssgproject.content_benchmark_"
 _PROFILE_PREFIX = "xccdf_org.ssgproject.content_profile_"
@@ -47,7 +47,7 @@ def unique_host_page_names(targets: Iterable[str]) -> dict[str, str]:
 
     for target in sorted(set(targets)):
         by_page[host_page_name(target)].append(target)
-        
+
     names: dict[str, str] = {}
     taken: set[str] = set()
 
@@ -56,7 +56,7 @@ def unique_host_page_names(targets: Iterable[str]) -> dict[str, str]:
             names[group[0]] = page
             taken.add(page)
 
-    for page, group in sorted(by_page.items()):
+    for _page, group in sorted(by_page.items()):
         if len(group) < 2:
             continue
 
@@ -149,7 +149,7 @@ def latest_per_host(records: list[ScanRecord]) -> list[ScanRecord]:
                 newest[key] = record
         return list(newest.values())
 
-    return keep_newest(lambda r: (r.target,) + r.key)
+    return keep_newest(lambda r: (r.target, *r.key))
 
 
 def latest_per_target(records: list[ScanRecord]) -> list[ScanRecord]:

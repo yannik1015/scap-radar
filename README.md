@@ -57,10 +57,15 @@ The output folder contains:
 ## Development
 
 ```bash
-.venv/bin/pip install -e '.[dev]'        # install with test deps
+.venv/bin/pip install -e '.[dev]'        # install with test + lint deps
+.venv/bin/ruff check .                   # lint (rule set configured in pyproject.toml)
+.venv/bin/ruff check --fix .             # ... and apply the safe fixes
 .venv/bin/pytest                         # test suite (runs on the anonymised fixtures
                                          # in tests/data/reports/, never on real scans)
 python scripts/update_chartjs.py --check # Check if the Chart.js is up to date
 python scripts/update_chartjs.py         # bump the vendored Chart.js
 ```
+
+CI ([`.github/workflows/python-app.yml`](.github/workflows/python-app.yml)) runs `ruff check`
+and the test suite (minus the opt-in `network` marker) on Python 3.11 and 3.13.
 
