@@ -16,6 +16,9 @@ jobs:
   lint:
     name: Lint (ruff)
     runs-on: ubuntu-latest
+    # Available to any later `needs: lint` job (empty if ruff failed the step).
+    outputs:
+      summary: ${{ steps.ruff.outputs.summary }}
     steps:
     - uses: actions/checkout@v7
     - uses: actions/setup-python@v7
@@ -26,8 +29,26 @@ jobs:
     - name: Install ruff
       run: python -m pip install --upgrade pip "ruff>=0.17"
     - name: Lint with ruff
-      # Configuration lives in pyproject.toml [tool.ruff]; annotates the PR diff.
-      run: ruff check --output-format=github .
+      id: ruff
+      # Configuration lives in pyproject.toml [tool.ruff]. The `if` keeps the step
+      # alive on findings so the echo runs on both paths; exit 1 fails the job.
+      run: |
+        if ruff check .; then
+          echo "summary=ruff: all checks passed" >> "$GITHUB_OUTPUT"
+          echo "==> ruff: all checks passed"
+        else
+          echo "summary=ruff: findings reported" >> "$GITHUB_OUTPUT"
+          echo "==> ruff: findings reported, see the findings above"
+          exit 1
+        fi
+    - name: Show lint result
+      # Echoes the step output that was just written (the docs' GITHUB_OUTPUT
+      # pattern); always() so it also runs when ruff failed the job.
+      if: always()
+      env:
+        LINT_SUMMARY: ${{ steps.ruff.outputs.summary }}
+      run: |
+        echo "Lint result: ${LINT_SUMMARY:-unknown}"
 
   test:
     name: Test (Python ${{ matrix.python-version }})
@@ -49,5 +70,25 @@ jobs:
         python -m pip install --upgrade pip
         pip install -e ".[dev]"
     - name: Run tests
+      id: pytest
       # The network marker (vendored Chart.js update check) stays opt-in locally.
-      run: pytest -m "not network" -v
+      # -v logs one line per test, -ra repeats every failure/skip right above the
+      # final "N passed" tally. Same `if` trick as the lint step so the echo runs
+      # whether or not the suite passes; exit 1 fails the job.
+      run: |
+        if pytest -m "not network" -v -ra; then
+          echo "summary=pytest: all tests passed" >> "$GITHUB_OUTPUT"
+          echo "==> pytest: all tests passed"
+        else
+          echo "summary=pytest: test failures" >> "$GITHUB_OUTPUT"
+          echo "==> pytest: tests failed, see the FAILED lines above"
+          exit 1
+        fi
+    - name: Show test result
+      # Step outputs are deliberately NOT promoted to job outputs here: the two
+      # matrix legs would write the same key and clobber each other.
+      if: always()
+      env:
+        TEST_SUMMARY: ${{ steps.pytest.outputs.summary }}
+      run: |
+        echo "Test result (Python ${{ matrix.python-version }}): ${TEST_SUMMARY:-unknown}"
