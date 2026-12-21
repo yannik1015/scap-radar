@@ -1,5 +1,4 @@
-# Lints the project with ruff and runs the test suite against the anonymised
-# fixture corpus (Example-Reports/ is gitignored, so it never reaches CI).
+# Lints the project with ruff and runs the test suite
 
 name: CI
 
@@ -18,8 +17,8 @@ jobs:
     name: Lint (ruff)
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v4
-    - uses: actions/setup-python@v5
+    - uses: actions/checkout@v7
+    - uses: actions/setup-python@v7
       with:
         python-version: "3.13"
         cache: pip
@@ -39,8 +38,8 @@ jobs:
         # 3.11 is the floor set by requires-python, 3.13 the current dev default.
         python-version: ["3.11", "3.13"]
     steps:
-    - uses: actions/checkout@v4
-    - uses: actions/setup-python@v5
+    - uses: actions/checkout@v7
+    - uses: actions/setup-python@v7
       with:
         python-version: ${{ matrix.python-version }}
         cache: pip
